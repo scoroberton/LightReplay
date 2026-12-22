@@ -30,6 +30,19 @@ class Engine {
  public static string Args(string source,int hz,int channels,int fps,int rate){
   return "-probesize 32 -analyzeduration 0 -f f32le -ar "+hz+" -ac "+channels+" -i pipe:0 -filter_complex \""+source+"[v]\" -map \"[v]\" -map 0:a -c:v h264_nvenc -preset p2 -tune ll -rc cbr -b:v "+rate+"M -bufsize "+rate+"M -bf 0 -g "+fps+" -r "+fps+" -fps_mode cfr -c:a aac -ac 2 -ar 48000 -b:a 160k -shortest -f segment -segment_time 1 -segment_format mpegts %08d.ts";
  }
+ string consumed;
+ public string[] Available(int keep){
+  var files=Files(dir,keep);
+  if(consumed==null)return files;
+  return files.Where(f=>String.CompareOrdinal(f,consumed)>0).ToArray();
+ }
+ public void Consume(string[] files){
+  foreach(string path in files){
+   if(Path.GetDirectoryName(path)!=dir)continue;
+   consumed=path;
+   try{File.Delete(path);}catch(IOException){}catch(UnauthorizedAccessException){}
+  }
+ }
  public static string[] Files(string dir,int keep){
   var files=Directory.GetFiles(dir,"????????.ts").OrderBy(x=>x).ToArray();
   int drop=Math.Max(0,files.Length-keep-1);
@@ -167,6 +180,7 @@ class Engine {
   foreach(var track in tracks)try{track.input.StopRecording();track.input.Dispose();}catch{}
  }
 }
+
 
 
 

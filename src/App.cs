@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -170,7 +170,7 @@ partial class App:Form {
   if(retries>=4)Engine.forceGdi=true;
   engine.Stop();
   if(engine.dir!=null&&Directory.Exists(engine.dir)){
-   var closed=Engine.Files(engine.dir,keep);
+   var closed=engine.Available(keep);
    if(closed.Length>0)history.AddRange(closed);else Cleanup(engine.dir);
    Trim(keep);
   }
@@ -224,7 +224,7 @@ partial class App:Form {
    if(engine.error!=null||engine.proc.HasExited)throw new Exception("Захват прерван.");
    if(new DriveInfo(Path.GetPathRoot(Engine.Root)).AvailableFreeSpace<512L*1024*1024)throw new Exception("На диске буфера осталось мало места.");
    if(pinning)return;
-   string[] files=Engine.Files(engine.dir,keep);
+   string[] files=engine.Available(keep);
    string current=files.LastOrDefault();
    Trim(keep-files.Length);
    files=history.Concat(files).ToArray();
@@ -248,11 +248,18 @@ partial class App:Form {
  Engine.Save(parts[i],name);
 }});}catch(Exception e){err=e.Message;}finally{pinning=false;}
   busy=false;
+  if(err==null&&engine==old){
+   old.Consume(files);
+   Trim(0);
+   last=null;changed=DateTime.Now;
+   State("Буфер   00:00");
+  }
   if(engine==null){Cleanup(old.dir);Trim(0);State("Выключено");}else save.Enabled=true;
   string saved=parts.Length==1?Path.GetFileName(dest):"Файлов: "+parts.Length;
   detail.Text=err??("Сохранено • "+saved);
   if(!test){
    if(notice!=null&&!notice.IsDisposed)notice.Close();
+   if(err==null)ConfirmationSound();
    notice=new ReplayNotice(err==null,err??(TimeSpan.FromSeconds(files.Length).ToString(@"mm\:ss")+"   •   "+saved));
    notice.Show();
   }
@@ -295,6 +302,7 @@ sealed class ReplayNotice:Form {
   FormClosed+=(s,e)=>clock.Dispose();
  }
 }
+
 
 
 

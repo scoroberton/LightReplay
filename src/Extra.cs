@@ -128,14 +128,16 @@ partial class App:IMessageFilter {
    else detail.Text="Монитор: "+(Engine.Monitor==""?"основной":Engine.Monitor)+" • Камер: "+Engine.Cameras.Length;
   }
  }
+ static void ConfirmationSound(){System.Media.SystemSounds.Asterisk.Play();}
  void Signal(bool enabled){
   if(test)return;
   if(notice!=null&&!notice.IsDisposed)notice.Close();
   notice=new ReplayNotice(enabled,enabled?KeyText(1)+" — сохранить откат":"Временный буфер очищен",enabled?"Буфер включён":"Буфер выключен");
   notice.Show();
-  if(enabled)System.Media.SystemSounds.Asterisk.Play();else System.Media.SystemSounds.Exclamation.Play();
+  if(enabled)ConfirmationSound();else System.Media.SystemSounds.Exclamation.Play();
  }
 }
+
 
 
 
