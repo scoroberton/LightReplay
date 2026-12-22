@@ -141,6 +141,7 @@ partial class App:Form {
   var next=rec?red:active?on:off;if(tray.Icon!=next)tray.Icon=next;
   if(tray.Text!="LightReplay • "+msg)tray.Text="LightReplay • "+msg;
   ((GlassButton)toggle).Mark=active?Glyph.Stop:Glyph.Start;
+  foreach(var reset in resets)reset.Enabled=!active&&!rec&&!busy&&msg!="Ожидание";
   extraSettings.Enabled=!active&&!rec&&!busy;
   duration.Enabled=size.Enabled=quality.Enabled=fps.Enabled=!active&&!rec&&!busy;
   bind[2].Enabled=bind[3].Enabled=bind[0].Enabled=bind[1].Enabled=mic.Enabled=outputs.Enabled=!active&&!rec&&!busy&&msg!="Ожидание";
@@ -302,6 +303,7 @@ sealed class ReplayNotice:Form {
   FormClosed+=(s,e)=>clock.Dispose();
  }
 }
+
 
 
 

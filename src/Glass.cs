@@ -1,4 +1,4 @@
-using System.IO;using System;
+﻿using System.IO;using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -108,7 +108,7 @@ partial class App {
   label("Микрофон",66,440,280,21,13,false);
   mic.Font=Face(14);mic.SetBounds(44,465,344,35);mic.DropDownWidth=400;
   label("Откаты",471,99,153,26,18,true);
-  label("Запись экрана",471,285,260,26,18,true);
+  label("Запись экрана",471,285,179,26,18,true);
   Button[] acts={toggle,save,startRecord,endRecord};
   for(int i=0;i<4;i++){
    int y=141+(i/2)*186+(i%2)*54;
@@ -131,6 +131,9 @@ partial class App {
   resetBg=(GlassButton)ActionButton("",437,23,(s,e)=>ChangeBackground(null));
   resetBg.SetBounds(439,23,39,39);resetBg.Mark=Glyph.Reset;resetBg.AccessibleName="Вернуть стандартный фон";
   hint.SetToolTip(resetBg,"Вернуть стандартный фон");
+  ResetButton(292,96,0,"Видео • 5 минут, как на экране, 12 Мбит/с, 30 FPS");
+  ResetButton(653,96,1,"Откаты • Home и F11");
+  ResetButton(653,282,2,"Запись • Ctrl+F9 и Ctrl+F10");
   try{RenderBackground(File.Exists(bgPath)?bgPath:null);}catch{RenderBackground(null);}
   CenterToScreen();
  }
@@ -205,6 +208,7 @@ partial class App {
   resetBg.Enabled=path!=null;Invalidate(true);if(old!=null)old.Dispose();
  }
 }
+
 
 
 

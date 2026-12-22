@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -81,6 +81,37 @@ partial class App {
   var k=keys[i];
   return RegisterHotKey(Handle,i+1,(uint)(16384|((k&Keys.Control)!=0?2:0)|((k&Keys.Alt)!=0?1:0)|((k&Keys.Shift)!=0?4:0)),(uint)(k&Keys.KeyCode));
  }
+ readonly Button[] resets=new Button[3];
+ void ResetButton(int x,int y,int group,string tip){
+  var b=(GlassButton)ActionButton("Сброс",x,y,(s,e)=>RestoreGroup(group));
+  b.SetBounds(x,y,96,32);b.Font=Face(13,true);b.Mark=Glyph.Reset;b.mode=3;
+  b.AccessibleName="Сбросить • "+tip;hint.SetToolTip(b,tip);resets[group]=b;
+ }
+ void RestoreGroup(int group){
+  if(engine!=null||manual!=null||busy)return;
+  if(editing>=0){editing=-1;ApplyKeys();}
+  if(group==0){
+   duration.SelectedIndex=2;size.SelectedIndex=0;quality.SelectedIndex=1;fps.SelectedIndex=0;
+   detail.Text="Видео • 5 минут, как на экране, 12 Мбит/с, 30 FPS.";
+   return;
+  }
+  var defaults=new[]{Keys.Home,Keys.F11,Keys.Control|Keys.F9,Keys.Control|Keys.F10};
+  int start=group==1?0:2;
+  var proposed=(Keys[])keys.Clone();
+  bool conflict=false;
+  for(int n=start;n<start+2;n++){
+   int other=Array.IndexOf(proposed,defaults[n]);
+   if(other>=0&&other!=n){
+    if(other<start||other>=start+2)conflict=true;
+    proposed[other]=proposed[n];
+   }
+   proposed[n]=defaults[n];
+  }
+  if(conflict&&MessageBox.Show(this,"Стандартная клавиша занята в соседней группе. Поменять назначения местами?","Сброс клавиш",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+  keys=proposed;ApplyKeys();
+  if(registered.All(v=>v))detail.Text=group==1?"Откаты • Home и F11 восстановлены.":"Запись • Ctrl+F9 и Ctrl+F10 восстановлены.";
+  Persist();
+ }
  bool[] registered=new bool[4],heldKeys=new bool[4];
  Timer shared;
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
@@ -136,6 +167,7 @@ partial class App {
   return true;
  }
 }
+
 
 
 
