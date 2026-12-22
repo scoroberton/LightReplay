@@ -11,20 +11,30 @@ class BufferTests {
    try{
     int duration=minutes*60,limit=Engine.BufferLimit(duration);
     var e=new Engine{dir=dir};
-    for(int i=0;i<=limit+17;i++)File.WriteAllText(Segment(dir,i),"");
-    var snapshot=e.Available(limit);
-    Assert(snapshot.Length==duration*2&&snapshot.First()==Segment(dir,17),"expiration");
-    Assert(Directory.GetFiles(dir).Length==limit+1,"disk bound");
-    var clip=Engine.ClipTail(snapshot,duration);
-    Assert(clip.Length==duration&&clip.First()==Segment(dir,17+duration)&&clip.Last()==Segment(dir,16+limit),"wrong tail");
-    Assert(Engine.ClipTail(clip.Take(9).ToArray(),duration).Length==9,"short clip");
-    // Simulate another segment arriving while the selected clip is being saved.
-    File.WriteAllText(Segment(dir,18+limit),"");
+    for(int i=0;i<limit;i++)File.WriteAllText(Segment(dir,i),"");
+    Assert(e.Available(duration).Length==limit-1,"early deletion");
+    Assert(Engine.DisplaySeconds(limit-1,duration)==duration&&Engine.DisplaySeconds(9,duration)==9,"timer");
+    File.WriteAllText(Segment(dir,limit),"");
+    var snapshot=e.Available(duration);
+    Assert(snapshot.Length==duration&&snapshot.First()==Segment(dir,duration),"batch at threshold");
+    Assert(Directory.GetFiles(dir).Length==duration+1,"disk after batch");
+    for(int i=limit+1;i<limit+duration;i++)File.WriteAllText(Segment(dir,i),"");
+    Assert(e.Available(duration).Length==limit-1,"second cycle");
+    File.WriteAllText(Segment(dir,limit+duration),"");
+    snapshot=e.Available(duration);
+    Assert(snapshot.Length==duration&&snapshot.First()==Segment(dir,limit),"second batch");
+    File.WriteAllText(Segment(dir,limit+duration+1),"");
     e.Consume(snapshot);
-    var next=e.Available(limit);
-    Assert(next.Length==1&&next[0]==Segment(dir,17+limit),"lost or repeated frames");
+    var next=e.Available(duration);
+    Assert(next.Length==1&&next[0]==Segment(dir,limit+duration),"lost or repeated frames");
     Assert(Directory.GetFiles(dir).Length==2,"stale segments after save");
-    Console.WriteLine("OK: "+minutes+" min clip, "+limit+" seconds retained, 1 new segment preserved");
+    int retained=-1;
+    var across=e.Available(duration,limit-1,n=>retained=n);
+    Assert(retained==duration-1&&across.Length==1,"mode switch across history");
+    for(int i=2;i<=duration+5;i++)File.WriteAllText(Segment(dir,limit+duration+i),"");
+    across=e.Available(duration,duration-1,n=>retained=n);
+    Assert(retained==0&&across.Length==duration&&across.First()==Segment(dir,limit+duration+5),"mode switch across active files");
+    Console.WriteLine("OK "+minutes+" min: two batches, timer, save, mode changes");
    }finally{Directory.Delete(dir,true);}
   }
  }

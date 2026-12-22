@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Web.Script.Serialization;
-[assembly:AssemblyVersion("1.1.2.0")]
-[assembly:AssemblyFileVersion("1.1.2.0")]
+[assembly:AssemblyVersion("1.1.3.0")]
+[assembly:AssemblyFileVersion("1.1.3.0")]
 public sealed class ReleaseInfo {
  public string version {get;set;}
  public string sha256 {get;set;}

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Threading.Tasks;
 class Test {
@@ -16,7 +16,7 @@ class Test {
  p.StandardInput.Close();p.WaitForExit();Console.WriteLine(errs.Result);
  if(p.ExitCode!=0)Environment.Exit(1);
  }
- var files=Engine.Files(dir,60);Console.WriteLine(files.Length+" "+files[0]);
+ var files=Engine.ClipTail(new Engine{dir=dir}.Available(60),60);Console.WriteLine(files.Length+" "+files[0]);
  Engine.Save(files,Path.Combine(dir,"result.mp4"));
  }
 }

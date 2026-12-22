@@ -63,7 +63,7 @@ partial class App:Form {
  Icon on,off;
  int[] minutes={1,2,5,20}, rates={8,12,20,30,40,60,80,100};
  int clipSeconds {get{return 60*minutes[duration.SelectedIndex];}}
- int keep {get{return Engine.BufferLimit(clipSeconds);}}
+
  Icon LibraryIcon(Bitmap b){
   var h=b.GetHicon();try{return (Icon)Icon.FromHandle(h).Clone();}finally{DestroyIcon(h);}
  } Label Caption(string text,int x,int y,int w,int h,float pt){
@@ -202,14 +202,14 @@ partial class App:Form {
   if(retries>=4)Engine.forceGdi=true;
   engine.Stop();
   if(engine.dir!=null&&Directory.Exists(engine.dir)){
-   var closed=engine.Available(keep);
+   var closed=engine.Available(clipSeconds,history.Count,Trim);
    if(closed.Length>0){
     history.AddRange(closed);
     // The final open segment is incomplete after a mode switch.
     var partial=Directory.GetFiles(engine.dir,"????????.ts").OrderBy(x=>x).LastOrDefault();
     if(partial!=null&&!closed.Contains(partial))File.Delete(partial);
    }else Cleanup(engine.dir);
-   Trim(keep);
+
   }
   engine=new Engine();last=null;stable=DateTime.MinValue;
   retryAt=DateTime.UtcNow.AddMilliseconds(1200);
@@ -261,13 +261,13 @@ partial class App:Form {
    if(engine.error!=null||engine.proc.HasExited)throw new Exception("Захват прерван.");
    if(new DriveInfo(Path.GetPathRoot(Engine.Root)).AvailableFreeSpace<512L*1024*1024)throw new Exception("На диске буфера осталось мало места.");
    if(pinning)return;
-   string[] files=engine.Available(keep);
+   string[] files=engine.Available(clipSeconds,history.Count,Trim);
    string current=files.LastOrDefault();
-   Trim(keep-files.Length);
+
    files=history.Concat(files).ToArray();
    if(current!=null&&pendingOn){pendingOn=false;Signal(true);}
    if(current!=null){if(stable==DateTime.MinValue)stable=DateTime.UtcNow;if((DateTime.UtcNow-stable).TotalSeconds>15)retries=0;}
-   if(last!=current){last=current;changed=DateTime.Now;State("Буфер   "+TimeSpan.FromSeconds(files.Length).ToString(@"mm\:ss"));}
+   if(last!=current){last=current;changed=DateTime.Now;State("Буфер   "+TimeSpan.FromSeconds(Engine.DisplaySeconds(files.Length,clipSeconds)).ToString(@"mm\:ss"));}
    if((DateTime.Now-changed).TotalSeconds>12)throw new Exception("Нет новых кадров. Захват остановлен.");
    if(test&&files.Length>=3&&!busy)Hot(2);
    if(pending!=null&&current!=null&&pending!=current)WriteClip(files);

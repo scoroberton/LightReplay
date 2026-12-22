@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -36,10 +36,19 @@ class Engine {
   return snapshot.Skip(Math.Max(0,snapshot.Length-clipSeconds)).ToArray();
  }
  string consumed;
- public string[] Available(int keep){
-  var files=Files(dir,keep);
-  if(consumed==null)return files;
-  return files.Where(f=>String.CompareOrdinal(f,consumed)>0).ToArray();
+ public static int DisplaySeconds(int count,int clipSeconds){return Math.Min(count,clipSeconds);}
+ public string[] Available(int clipSeconds,int previous=0,Action<int> trimHistory=null){
+  var all=Directory.GetFiles(dir,"????????.ts").OrderBy(x=>x,StringComparer.Ordinal).ToArray();
+  var closed=all.Take(Math.Max(0,all.Length-1)).Where(f=>consumed==null||String.CompareOrdinal(f,consumed)>0).ToArray();
+  int total=previous+closed.Length;
+  if(total<BufferLimit(clipSeconds))return closed;
+  // Expire the oldest batch across mode changes, never the active writer.
+  int drop=total-clipSeconds;
+  if(previous>0)trimHistory(Math.Max(0,previous-drop));
+  int local=Math.Max(0,drop-previous);
+  // Retry previously locked files at the next batch boundary.
+  Consume(all.Take(Math.Max(0,all.Length-1-closed.Length)+local).ToArray());
+  return closed.Skip(local).ToArray();
  }
  public void Consume(string[] files){
   foreach(string path in files){
@@ -47,12 +56,6 @@ class Engine {
    consumed=path;
    try{File.Delete(path);}catch(IOException){}catch(UnauthorizedAccessException){}
   }
- }
- public static string[] Files(string dir,int keep){
-  var files=Directory.GetFiles(dir,"????????.ts").OrderBy(x=>x).ToArray();
-  int drop=Math.Max(0,files.Length-keep-1);
-  foreach(var file in files.Take(drop)) File.Delete(file);
-  return files.Skip(drop).Take(keep).Take(Math.Max(0,files.Length-drop-1)).ToArray();
  }
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool CreateHardLink(string name,string target,IntPtr security);
  public static void Save(string[] files,string dest,Action pinned=null){
