@@ -128,7 +128,8 @@ partial class App:IMessageFilter {
    else detail.Text="Монитор: "+(Engine.Monitor==""?"основной":Engine.Monitor)+" • Камер: "+Engine.Cameras.Length;
   }
  }
- static void ConfirmationSound(){System.Media.SystemSounds.Asterisk.Play();}
+ static readonly System.Media.SoundPlayer confirmation=new System.Media.SoundPlayer(typeof(App).Assembly.GetManifestResourceStream("LightReplay.Confirm.wav"));
+ static void ConfirmationSound(){try{confirmation.Play();}catch(InvalidOperationException){}catch(System.IO.IOException){}}
  void Signal(bool enabled){
   if(test)return;
   if(notice!=null&&!notice.IsDisposed)notice.Close();
@@ -137,6 +138,7 @@ partial class App:IMessageFilter {
   if(enabled)ConfirmationSound();else System.Media.SystemSounds.Exclamation.Play();
  }
 }
+
 
 
 
