@@ -64,8 +64,10 @@ partial class App:IMessageFilter {
   if(Engine.Cameras.Length>0)detail.Text="Выбрано веб-камер: "+Engine.Cameras.Length;
  }
  string[] CameraNames(){
-  using(var p=Engine.Run(AppDomain.CurrentDomain.BaseDirectory,"-list_devices true -f dshow -i dummy")){
-   var log=p.StandardError.ReadToEnd();p.WaitForExit();
+  using(var p=Engine.Run(AppDomain.CurrentDomain.BaseDirectory,"-list_devices true -f dshow -i dummy",true)){
+   var read=p.StandardError.ReadToEndAsync();
+   if(!p.WaitForExit(6000)){p.Kill();throw new TimeoutException("Камеры не ответили. Повторите поиск.");}
+   var log=read.Result;
    return System.Text.RegularExpressions.Regex.Matches(log,"\"([^\"]+)\" \\(video\\)").Cast<System.Text.RegularExpressions.Match>().Select(m=>m.Groups[1].Value).Distinct().ToArray();
   }
  }
@@ -79,11 +81,19 @@ partial class App:IMessageFilter {
    list.Items.Add("Основной монитор • автоматически");list.SelectedIndex=0;
    foreach(var sc in screens){list.Items.Add(sc.DeviceName+"   "+sc.Bounds.Width+" × "+sc.Bounds.Height+(sc.Primary?"   • основной":""));if(sc.DeviceName==Engine.Monitor)list.SelectedIndex=list.Items.Count-1;}
    w.Controls.Add(list);
-   title("Веб-камеры • наложение внизу экрана (до 4)",94);
+   title("Веб-камеры • до 4 внизу кадра",94);
    var cams=new CheckedListBox{Left=24,Top=123,Width=440,Height=115,BackColor=slate,ForeColor=Color.White,CheckOnClick=true,BorderStyle=BorderStyle.None,IntegralHeight=false};
-   try{foreach(var name in CameraNames())cams.Items.Add(name,Engine.Cameras.Contains(name));}catch(Exception ex){MessageBox.Show(ex.Message);}
-   if(cams.Items.Count==0){cams.Items.Add("Нет доступных камер");cams.Enabled=false;}
-   w.Controls.Add(cams);
+   Action<string[]> refresh=selected=>{
+    string[] names;
+    try{names=CameraNames();}catch(Exception ex){MessageBox.Show(ex.Message);return;}
+    cams.Items.Clear();cams.Enabled=names.Length>0;
+    foreach(var name in names)cams.Items.Add(name,selected.Contains(name));
+    if(names.Length==0)cams.Items.Add("Не найдено. Подключите камеру и обновите список.");
+   };
+   var reload=new Button{Text="Обновить",Left=363,Top=86,Width=101,Height=32,FlatStyle=FlatStyle.Flat,BackColor=slate,Font=Face(14)};
+   reload.Click+=(s,e)=>refresh(cams.CheckedItems.Cast<string>().ToArray());
+   w.Controls.Add(reload);reload.BringToFront();
+   refresh(Engine.Cameras);   w.Controls.Add(cams);
    title("Камера включается только вместе с захватом.",244);
    title("Непрозрачность окна • минимум 55%",281);
    double previous=Opacity;
@@ -117,5 +127,6 @@ partial class App:IMessageFilter {
   if(enabled)System.Media.SystemSounds.Asterisk.Play();else System.Media.SystemSounds.Exclamation.Play();
  }
 }
+
 
 

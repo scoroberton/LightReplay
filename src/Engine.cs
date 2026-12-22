@@ -20,10 +20,11 @@ class Engine {
   return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"LightReplay");
  }
  public static string FF=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ffmpeg.exe");
- public static Process Run(string dir,string args){
-  var si=new ProcessStartInfo(FF,"-hide_banner -loglevel error -nostdin "+args);
+ public static Process Run(string dir,string args,bool enumerate=false){
+  var si=new ProcessStartInfo(FF,"-hide_banner -loglevel "+(enumerate?"info":"error")+" -nostdin "+args);
   si.WorkingDirectory=dir; si.UseShellExecute=false; si.CreateNoWindow=true;
   si.RedirectStandardInput=true; si.RedirectStandardError=true;
+  if(enumerate)si.StandardErrorEncoding=System.Text.Encoding.UTF8;
   return Process.Start(si);
  }
  public static string Args(string source,int hz,int channels,int fps,int rate){
@@ -164,6 +165,7 @@ class Engine {
   foreach(var track in tracks)try{track.input.StopRecording();track.input.Dispose();}catch{}
  }
 }
+
 
 
 
