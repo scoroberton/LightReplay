@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 class Track {
@@ -7,13 +7,14 @@ class Track {
  int channels;
  byte[] bytes;
  float[] samples;
- float gain;
+ public static volatile float SystemGain=.74f;
+ bool isMic;
  public Track(MMDevice dev,Engine owner){
   bool mic=dev.DataFlow==DataFlow.Capture;
   input=mic?new WasapiCapture(dev):new WasapiLoopbackCapture(dev);
   var f=input.WaveFormat;
   if(f.BitsPerSample!=32||f.Encoding!=WaveFormatEncoding.IeeeFloat)throw new Exception("Требуется Float32: "+dev.FriendlyName);
-  channels=f.Channels;gain=mic?1f:.74f;
+  channels=f.Channels;isMic=mic;
   bytes=new byte[f.SampleRate/50*f.BlockAlign];samples=new float[bytes.Length/4];
   q=new BufferedWaveProvider(f){BufferDuration=TimeSpan.FromSeconds(.6),DiscardOnBufferOverflow=true,ReadFully=true};
   input.DataAvailable+=(s,e)=>q.AddSamples(e.Buffer,0,e.BytesRecorded);
@@ -23,7 +24,7 @@ class Track {
   if(q.BufferedBytes==0)return;
   q.Read(bytes,0,bytes.Length);
   Buffer.BlockCopy(bytes,0,samples,0,bytes.Length);
-  MixBlock(samples,channels,gain,dest);
+  MixBlock(samples,channels,isMic?1f:SystemGain,dest);
  }
  public static void MixBlock(float[] src,int c,float gain,float[] dst){
   int frames=src.Length/c;
@@ -39,3 +40,4 @@ class Track {
   }
  }
 }
+

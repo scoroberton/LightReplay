@@ -12,7 +12,11 @@ using NAudio.Wave;
 class Engine {
   public static readonly string Root=Storage();
  static string Storage(){
-  try{var d=new DriveInfo("D");if(d.IsReady&&d.DriveType==DriveType.Fixed&&d.DriveFormat=="NTFS")return @"D:\LightReplay";}catch{}
+  try{var d=new DriveInfo("D");if(d.IsReady&&d.DriveType==DriveType.Fixed&&d.DriveFormat=="NTFS"){
+   var path=@"D:\LightReplay";Directory.CreateDirectory(path);
+   using(var probe=new FileStream(Path.Combine(path,Path.GetRandomFileName()),FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose)){}
+   return path;
+  }}catch{}
   return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"LightReplay");
  }
  public static string FF=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ffmpeg.exe");
@@ -36,7 +40,7 @@ class Engine {
   string dir=Path.Combine(Path.GetDirectoryName(files[0]),"save");
   Directory.CreateDirectory(dir);
   try{
-   foreach(string f in files) if(!CreateHardLink(Path.Combine(dir,Path.GetFileName(f)),f,IntPtr.Zero)) throw new IOException("Не удалось закрепить буфер на диске буфера");
+   foreach(string f in files) if(!CreateHardLink(Path.Combine(dir,Path.GetFileName(f)),f,IntPtr.Zero))File.Copy(f,Path.Combine(dir,Path.GetFileName(f)));
    if(pinned!=null)pinned();
    File.WriteAllLines(Path.Combine(dir,"list.txt"),files.Select(f=>"file "+Path.GetFileName(f)),System.Text.Encoding.ASCII);
    using(var p=Run(dir,"-f concat -i list.txt -map 0:v -map 0:a -c copy -bsf:a aac_adtstoasc clip.mp4")){
@@ -56,6 +60,13 @@ class Engine {
  delegate int EnumItem(IntPtr self,uint n,out IntPtr item);
  delegate int Describe(IntPtr self,IntPtr data);
  static Delegate Slot(IntPtr obj,int i,Type type){return Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(obj),i*IntPtr.Size),type);}
+ public static string Monitor="";
+ public static string[] Cameras=new string[0];
+ public static Screen Target(){
+  var screen=Monitor==""?Screen.PrimaryScreen:Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==Monitor);
+  if(screen==null)throw new IOException("Выбранный монитор отключён. Выберите другой монитор.");
+  return screen;
+ }
  public static int Primary(){
   Guid id=new Guid("7b7166ec-21c7-44ae-b21a-c9ae321ae369");
   IntPtr factory=IntPtr.Zero,adapter=IntPtr.Zero,data=Marshal.AllocHGlobal(128);
@@ -67,30 +78,66 @@ class Engine {
     if(((EnumItem)Slot(adapter,7,typeof(EnumItem)))(adapter,i,out output)!=0) break;
     try{
      Marshal.ThrowExceptionForHR(((Describe)Slot(output,7,typeof(Describe)))(output,data));
-     if(Marshal.PtrToStringUni(data)==Screen.PrimaryScreen.DeviceName)return (int)i;
+     if(Marshal.PtrToStringUni(data)==Target().DeviceName)return (int)i;
     }finally{Marshal.Release(output);}
    }
    throw new Exception("Основной экран не найден на первом адаптере.");
   } finally {Marshal.FreeHGlobal(data);if(adapter!=IntPtr.Zero)Marshal.Release(adapter);if(factory!=IntPtr.Zero)Marshal.Release(factory);}
  }
+ static bool? nv;
+ public static bool Nvenc(){
+  if(!nv.HasValue){
+   using(var p=Run(AppDomain.CurrentDomain.BaseDirectory,"-f lavfi -i color=s=640x480 -frames:v 1 -c:v h264_nvenc -preset p2 -f null -")){
+    if(!p.WaitForExit(4000)){p.Kill();return false;}
+    nv=p.ExitCode==0;
+   }
+  }
+  return nv.Value;
+ }
+ public bool software;
+ public static bool forceCpu,forceGdi;
  public Process proc;
  public volatile bool stopping;
  public volatile string error;
  public string dir;
  System.Collections.Generic.List<Track> tracks=new System.Collections.Generic.List<Track>();
  public void Start(int fps,int rate,bool fullHD,bool test,NAudio.CoreAudioApi.MMDevice[] devices,string output=null){
-  int idx=Primary();
+  var screen=Target().Bounds;
+  int idx=-1;
+  if(!forceGdi)try{idx=Primary();}catch{}
+  bool gdi=!test&&(idx<0||forceGdi);
+  software=forceCpu||!Nvenc();
   Directory.CreateDirectory(Root);
   dir=Path.Combine(Root,".buffer-"+Guid.NewGuid().ToString("N"));
   Directory.CreateDirectory(dir);
   if(!test)foreach(var dev in devices)tracks.Add(new Track(dev,this));
   var fmt=WaveFormat.CreateIeeeFloatWaveFormat(48000,2);
-  float[] mix=new float[1920];    string source=test?"testsrc2=size=2560x1080:rate="+fps+",format=bgra,hwupload":"ddagrab=output_idx="+idx+":framerate="+fps;
+  float[] mix=new float[1920];  var cameras=Cameras;
+  bool download=fullHD||software||cameras.Length>0;
+  string extra="",source;
+  if(test)source="testsrc2=size=1280x720:rate="+fps;
+  else if(gdi){
+   extra=" -f gdigrab -framerate "+fps+" -offset_x "+screen.X+" -offset_y "+screen.Y+" -video_size "+screen.Width+"x"+screen.Height+" -i desktop";
+   source="[1:v]null";
+  }else{
+   source="ddagrab=output_idx="+idx+":framerate="+fps;
+   if(download)source+=",hwdownload,format=bgra";
+  }
   source+=",setpts=PTS-STARTPTS";
-  if(fullHD)source+=",hwdownload,format=bgra,scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear,format=nv12,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1";
-  var args=Args(source,fmt.SampleRate,fmt.Channels,fps,rate);
-  if(output!=null)args=args.Substring(0,args.IndexOf("-f segment"))+"-movflags +frag_keyframe+empty_moov+default_base_moof -f mp4 \""+output+"\"";
-  proc=Run(dir,(test?"-init_hw_device d3d11va=gpu -filter_hw_device gpu ":"")+args);
+  if(fullHD)source+=",scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear,format=yuv420p,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1";
+  else if(download||test||gdi)source+=",crop=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p";
+  int width=fullHD?1920:test?1280:screen.Width;
+  int tile=Math.Min(400,(width/5)&~1);
+  for(int n=0;n<cameras.Length;n++){
+   if(!test){
+    if(cameras[n].IndexOf('"')>=0)throw new Exception("Недопустимое имя камеры.");
+    extra+=" -f dshow -rtbufsize 64M -i \"video="+cameras[n]+"\"";
+   }
+   source+="[base"+n+"];"+(test?"testsrc=size=320x240:rate=25,":"["+(n+(gdi?2:1))+":v]")+"setpts=PTS-STARTPTS,scale="+tile+":-2,format=yuv420p[cam"+n+"];[base"+n+"][cam"+n+"]overlay=x=W-"+((tile+12)*(n+1))+":y=H-h-12:eof_action=pass";
+  }
+  var args=Args(source,fmt.SampleRate,fmt.Channels,fps,rate).Replace("-i pipe:0","-i pipe:0"+extra);
+  if(software)args=args.Replace("h264_nvenc -preset p2 -tune ll -rc cbr","libx264 -preset ultrafast -tune zerolatency -threads 4 -pix_fmt yuv420p");  if(output!=null)args=args.Substring(0,args.IndexOf("-f segment"))+"-movflags +frag_keyframe+empty_moov+default_base_moof -f mp4 \""+output+"\"";
+  proc=Run(dir,args);
   proc.ErrorDataReceived+=(s,e)=>{if(!String.IsNullOrEmpty(e.Data))try{System.IO.File.WriteAllText(Path.Combine(dir,"error.log"),e.Data);}catch{}};
   proc.BeginErrorReadLine();
   foreach(var track in tracks)track.input.StartRecording();
@@ -117,6 +164,8 @@ class Engine {
   foreach(var track in tracks)try{track.input.StopRecording();track.input.Dispose();}catch{}
  }
 }
+
+
 
 
 

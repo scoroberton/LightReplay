@@ -92,7 +92,7 @@ partial class App {
   };
   foreach(var l in labels)if(l!=status&&l!=detail)l.Visible=false;
   label("LightReplay",77,15,192,36,26,true);
-  label("Основной экран   /   NVENC",79,49,193,20,13,false);
+  label("Весь выбранный экран",79,49,193,20,13,false);
   status.SetBounds(489,19,265,46);status.Font=Face(21,true);
   label("Видео",69,99,220,26,18,true);
   string[] names={"Длительность","Разрешение","Качество","Частота кадров"};
@@ -102,7 +102,7 @@ partial class App {
    label(names[i],x,y,165,21,13,false);
    boxes[i].Font=Face(14);boxes[i].SetBounds(x,y+24,166,35);
   }
-  label("Звук рабочего стола",69,285,320,26,18,true);
+  label("Звук рабочего стола",69,285,220,26,18,true);
   outputs.SetBounds(44,323,344,108);outputs.Font=Face(13);outputs.HorizontalScrollbar=true;outputs.Height=108;outputs.BackColor=Glass.C(0x211E2B);
   using(var p=Glass.Round(outputs.ClientRectangle,10))outputs.Region=new Region(p);
   label("Микрофон",66,440,280,21,13,false);
@@ -122,7 +122,7 @@ partial class App {
   ((GlassButton)toggle).mode=1;((GlassButton)startRecord).mode=2;((GlassButton)endRecord).mode=2;
   detail.SetBounds(454,433,286,71);detail.ForeColor=Glass.C(0xCDC7E2);detail.Font=Face(14);
   location.LinkColor=Glass.C(0xC9BAFF);
-  location.SetBounds(44,546,417,30);location.Font=Face(15,true);location.LinkBehavior=LinkBehavior.HoverUnderline;
+  location.SetBounds(44,546,214,30);location.Font=Face(15,true);location.LinkBehavior=LinkBehavior.HoverUnderline;
   change.SetBounds(460,535,203,41);change.Text="Изменить папку";change.Font=Face(14,true);
   exit.SetBounds(701,546,75,27);exit.Font=Face(14);exit.LinkBehavior=LinkBehavior.HoverUnderline;
   foreach(Control c in Controls)if(c is Label)c.BackColor=Color.Transparent;
@@ -205,4 +205,6 @@ partial class App {
   resetBg.Enabled=path!=null;Invalidate(true);if(old!=null)old.Dispose();
  }
 }
+
+
 

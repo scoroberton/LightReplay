@@ -15,15 +15,10 @@ if($LASTEXITCODE){throw 'FFmpeg extraction failed'}
 Copy-Item .cache\lib\net35\NAudio.dll . -Force
 .\src\build.cmd
 if($LASTEXITCODE){throw 'Compilation failed'}
-$stage=New-Item -ItemType Directory -Path (Join-Path '.cache' ([guid]::NewGuid().ToString('N')))
-Copy-Item LightReplay.exe,NAudio.dll,README.txt,Gravity-UI-LICENSE.txt,NAudio-LICENSE.txt,.cache\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe,.cache\ffmpeg-9.1-essentials_build\LICENSE $stage.FullName
-Copy-Item src $stage.FullName -Recurse
-Copy-Item "$stage\*" $dir -Recurse -Force
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$payload="$stage.zip"
-[IO.Compression.ZipFile]::CreateFromDirectory($stage.FullName,$payload)
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /win32icon:src\LightReplay.ico /platform:x64 /optimize+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.CSharp.dll "/resource:$payload,Payload" /out:dist\LightReplay-Setup.exe Setup.cs
-if($LASTEXITCODE){throw 'Setup compilation failed'}
-$p=Start-Process dist\LightReplay-Setup.exe -ArgumentList '--verify' -WindowStyle Hidden -Wait -PassThru
-if($p.ExitCode){throw 'Setup verification failed'}
-Write-Host 'Build and installer verification succeeded.'
+Copy-Item LightReplay.exe,NAudio.dll,README.txt,Gravity-UI-LICENSE.txt,NAudio-LICENSE.txt,.cache\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe,.cache\ffmpeg-9.1-essentials_build\LICENSE $dir -Force
+Copy-Item src $dir -Recurse -Force
+Get-Dependency 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip' '.cache\nsis.zip' 'C7D27F780DDB6CFFB4730138CD1591E841F4B7EDB155856901CDF5F214394FA1'
+tar.exe -xf .cache\nsis.zip -C .cache
+if($LASTEXITCODE){throw 'NSIS extraction failed'}
+& .\.cache\nsis-3.11\makensis.exe /V2 Setup.nsi
+if($LASTEXITCODE){throw 'Installer compilation failed'}

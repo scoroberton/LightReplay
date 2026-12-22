@@ -81,18 +81,38 @@ partial class App {
   var k=keys[i];
   return RegisterHotKey(Handle,i+1,(uint)(16384|((k&Keys.Control)!=0?2:0)|((k&Keys.Alt)!=0?1:0)|((k&Keys.Shift)!=0?4:0)),(uint)(k&Keys.KeyCode));
  }
+ bool[] registered=new bool[4],heldKeys=new bool[4];
+ Timer shared;
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+ static bool Pressed(Keys code){return GetAsyncKeyState((int)(code&Keys.KeyCode))<0;}
+ void PollShared(){
+  if(!ready||editing>=0||test)return;
+  for(int n=0;n<4;n++){
+   if(registered[n])continue;
+   bool down=Pressed(keys[n]),trigger=down&&!heldKeys[n];heldKeys[n]=down;
+   if(!trigger||!Enabled)continue;
+   if(Pressed(Keys.ControlKey)!=keys[n].HasFlag(Keys.Control)||Pressed(Keys.Menu)!=keys[n].HasFlag(Keys.Alt)||Pressed(Keys.ShiftKey)!=keys[n].HasFlag(Keys.Shift)||Pressed(Keys.LWin)||Pressed(Keys.RWin))continue;
+   Hot(n+1);
+  }
+ }
  void ApplyKeys(){
   for(int h=1;h<=4;h++)UnregisterHotKey(Handle,h);
   int bad=-1;
-  for(int n=0;n<4;n++)if(!Register(n)&&bad<0)bad=n;
-  ready=bad<0;
+  for(int n=0;n<4;n++){registered[n]=Register(n);if(!registered[n]&&bad<0)bad=n;}
+  ready=true;
   for(int i=0;i<4;i++)bind[i].Text=KeyText(i);
-  if(!ready){for(int h=1;h<=4;h++)UnregisterHotKey(Handle,h);}
+  if(shared==null){shared=new Timer{Interval=16};shared.Tick+=(s,e)=>PollShared();FormClosed+=(s,e)=>shared.Dispose();}
+  for(int n=0;n<4;n++){
+   heldKeys[n]=!registered[n]&&Pressed(keys[n]);
+   hint.SetToolTip(bind[n],KeyText(n)+(registered[n]?"":" • совместно с другой программой"));
+  }
+  shared.Enabled=bad>=0&&!test;
   State("Выключено");
-  detail.Text=ready?"Чтобы сменить сочетание, нажмите на него справа от кнопки.":"Занято: "+KeyText(bad)+". Назначьте другую клавишу.";
+  detail.Text=bad<0?"Чтобы сменить сочетание, нажмите на него справа от кнопки.":KeyText(bad)+" используется совместно. Могут сработать обе программы.";
  }
  void Edit(int i){
   if(engine!=null||manual!=null||busy)return;
+  bind[i].Focus();
   for(int h=1;h<=4;h++)UnregisterHotKey(Handle,h);
   ready=false;toggle.Enabled=false;editing=i;
   for(int j=0;j<4;j++)bind[j].Text=i==j?"Нажмите клавишу":KeyText(j);
@@ -103,12 +123,21 @@ partial class App {
   var code=k&Keys.KeyCode;
   if(code==Keys.ControlKey||code==Keys.ShiftKey||code==Keys.Menu||code==Keys.LWin||code==Keys.RWin)return true;
   int i=editing;editing=-1;Keys old=keys[i];
-  if(code!=Keys.Escape)keys[i]=k;
+  int other=Array.IndexOf(keys,k);
+  if(code!=Keys.Escape){
+   if(other>=0&&other!=i)keys[other]=old;
+   keys[i]=k;
+  }
   ApplyKeys();
-  if(!ready){keys[i]=old;ApplyKeys();Notify("Клавиша занята. Выберите другую.");}else Persist();
+  if(code!=Keys.Escape){
+   Persist();
+   if(other>=0&&other!=i)Notify("Клавиши двух действий поменялись местами.");
+  }
   return true;
  }
 }
+
+
 
 
 

@@ -32,7 +32,7 @@ partial class App:Form {
  Button toggle,save;
  Color mint=Color.FromArgb(95,231,194),slate=Color.FromArgb(40,50,68);
  Icon on,off;
- int[] minutes={1,2,5,20}, rates={8,12,20};
+ int[] minutes={1,2,5,20}, rates={8,12,20,30,40,60,80,100};
  int keep {get{return 60*minutes[duration.SelectedIndex];}}
  Icon LibraryIcon(Bitmap b){
   var h=b.GetHicon();try{return (Icon)Icon.FromHandle(h).Clone();}finally{DestroyIcon(h);}
@@ -80,10 +80,10 @@ partial class App:Form {
   off=LibraryIcon(Glyph.Off);on=LibraryIcon(Glyph.On);
   Caption("LightReplay",26,15,222,48,22);
   status=Caption("",250,23,208,34,11);status.TextAlign=ContentAlignment.MiddleRight;
-  Caption("Весь рабочий стол основного экрана  •  NVENC",29,65,435,26,10).ForeColor=Color.LightSteelBlue;
+  Caption("Весь выбранный экран",29,65,435,26,10).ForeColor=Color.LightSteelBlue;
   duration=Choice("Длительность",28,106,2,"1 мин","2 мин","5 мин","20 мин");
   size=Choice("Разрешение",249,106,0,"Как на экране","1920 × 1080");
-  quality=Choice("Качество",28,185,1,"8 Мбит/с","12 Мбит/с","20 Мбит/с");
+  quality=Choice("Качество",28,185,1,"8 Мбит/с","12 Мбит/с","20 Мбит/с","30 Мбит/с","40 Мбит/с","60 Мбит/с","80 Мбит/с","100 Мбит/с");
   fps=Choice("Кадров в секунду",249,185,0,"30 FPS","60 FPS");
   toggle=ActionButton("",28,272,(s,e)=>Toggle());toggle.BackColor=mint;toggle.ForeColor=BackColor;
   save=ActionButton("F11    Сохранить",249,272,(s,e)=>Request());
@@ -99,12 +99,12 @@ partial class App:Form {
   exit.LinkClicked+=(s,e)=>ExitApp();Controls.Add(exit);
   foreach(Control ctrl in Controls)if(ctrl.Top>=272)ctrl.Top+=250;
   foreach(Control ctrl in Controls)if(ctrl.Top>=572)ctrl.Top+=94;
-  Options();SetupRecording();Theme(change,exit);
+  Options();SetupRecording();Theme(change,exit);SetupExtra();
   tray.ContextMenu=new ContextMenu(new MenuItem[]{new MenuItem("Открыть",(s,e)=>Reveal()),new MenuItem("Выход",(s,e)=>ExitApp())});
   tray.DoubleClick+=(s,e)=>Reveal();
   timer.Tick+=(s,e)=>Tick();
   EventHandler enable=(s,e)=>{
-   ApplyKeys();tray.Visible=true;if(!ready){if(test)Finish(2);return;}
+   ApplyKeys();tray.Visible=true;if(test&&!ready){Finish(2);return;}
    if(test){File.WriteAllText("check.log","Home + F11 registered\r\n");Hot(1);}
   };
   Shown+=(s,e)=>{
@@ -141,6 +141,7 @@ partial class App:Form {
   var next=rec?red:active?on:off;if(tray.Icon!=next)tray.Icon=next;
   if(tray.Text!="LightReplay • "+msg)tray.Text="LightReplay • "+msg;
   ((GlassButton)toggle).Mark=active?Glyph.Stop:Glyph.Start;
+  extraSettings.Enabled=!active&&!rec&&!busy;
   duration.Enabled=size.Enabled=quality.Enabled=fps.Enabled=!active&&!rec&&!busy;
   bind[2].Enabled=bind[3].Enabled=bind[0].Enabled=bind[1].Enabled=mic.Enabled=outputs.Enabled=!active&&!rec&&!busy&&msg!="Ожидание";
   toggle.Text=active?"Выключить буфер":"Включить буфер";save.Text="Сохранить откат";toggle.Enabled=ready&&(active||!busy);
@@ -148,7 +149,7 @@ partial class App:Form {
  }
  protected override void WndProc(ref Message m){
   if(m.Msg==0x7e && engine!=null&&!test)displayChange=DateTime.UtcNow;
-  if(m.Msg==0x312){if(!test)Hot(m.WParam.ToInt32());return;}base.WndProc(ref m);
+  if(m.Msg==0x312){if(!test&&Enabled&&editing<0)Hot(m.WParam.ToInt32());return;}base.WndProc(ref m);
  }
  void Hot(int id){if(id==1)Toggle();if(id==2)Request();if(id==3)BeginRecord();if(id==4)EndRecord(false);}
  readonly System.Collections.Generic.List<string> history=new System.Collections.Generic.List<string>();
@@ -164,7 +165,9 @@ partial class App:Form {
  DateTime retryAt,stable,displayChange;
  void Reconnect(){
   if(busy)return;
-  if(++retries>8){Fail("Нет сигнала. В CS2 попробуйте режим «В окне без рамки».");return;}
+  if(++retries>8){Fail("Захват прерван. Проверьте монитор и устройства. Попробуйте отключить камеру или выбрать оконный режим.");return;}
+  if(retries>=2)Engine.forceCpu=true;
+  if(retries>=4)Engine.forceGdi=true;
   engine.Stop();
   if(engine.dir!=null&&Directory.Exists(engine.dir)){
    var closed=Engine.Files(engine.dir,keep);
@@ -178,13 +181,14 @@ partial class App:Form {
  }
  void Toggle(){
   if(!ready)return;
-  if(engine!=null){Stop();return;}
+  if(engine!=null){Stop();Signal(false);return;}
   if(busy)return;
   try{
    if(new DriveInfo(Path.GetPathRoot(Engine.Root)).AvailableFreeSpace<1024L*1024*1024)throw new Exception("Недостаточно места на диске буфера.");
-   retries=0;retryAt=stable=displayChange=DateTime.MinValue;engine=new Engine();State("Запуск");detail.Text=KeyText(1)+" сохранит клип. Микрофон "+(mic.SelectedIndex>0?"включён.":"выключен.");
+   Engine.forceCpu=Engine.forceGdi=false;retries=0;retryAt=stable=displayChange=DateTime.MinValue;engine=new Engine();State("Запуск");detail.Text=KeyText(1)+" сохранит клип. Микрофон "+(mic.SelectedIndex>0?"включён.":"выключен.");
    engine.Start(fps.SelectedIndex==0?30:60,rates[quality.SelectedIndex],size.SelectedIndex==1,test,Selected());
-   last=null;changed=DateTime.Now;timer.Start();
+   if(engine.software)detail.Text="Кодирование на процессоре. При нагрузке выберите 30 FPS.";
+   pendingOn=true;last=null;changed=DateTime.Now;timer.Start();
   }catch(Exception e){Fail(e.Message);}
  }
  void Cleanup(string dir){if(dir!=null)try{Directory.Delete(dir,true);}catch{detail.Text="Остались временные файлы в "+dir;}}
@@ -224,6 +228,7 @@ partial class App:Form {
    string current=files.LastOrDefault();
    Trim(keep-files.Length);
    files=history.Concat(files).ToArray();
+   if(current!=null&&pendingOn){pendingOn=false;Signal(true);}
    if(current!=null){if(stable==DateTime.MinValue)stable=DateTime.UtcNow;if((DateTime.UtcNow-stable).TotalSeconds>15)retries=0;}
    if(last!=current){last=current;changed=DateTime.Now;State("Буфер   "+TimeSpan.FromSeconds(files.Length).ToString(@"mm\:ss"));}
    if((DateTime.Now-changed).TotalSeconds>12)throw new Exception("Нет новых кадров. Захват остановлен.");
@@ -269,15 +274,15 @@ sealed class ReplayNotice:Form {
  protected override bool ShowWithoutActivation {get{return true;}}
  protected override CreateParams CreateParams {get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80|0x20|0x80000;return p;}}
  [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h,uint mode);
- public ReplayNotice(bool ok,string info){
+ public ReplayNotice(bool ok,string info,string title=null){
   FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
   StartPosition=FormStartPosition.Manual;ClientSize=new Size(360,84);
   BackColor=Color.FromArgb(17,24,38);
   var accent=ok?Color.FromArgb(95,231,194):Color.Salmon;
   Controls.Add(new Panel{Dock=DockStyle.Left,Width=5,BackColor=accent});
-  Controls.Add(new Label{Left=20,Top=12,Width=330,Height=30,Text=ok?"Откат сохранён":"Не удалось сохранить откат",Font=new Font("Segoe UI",13,FontStyle.Bold),ForeColor=accent});
+  Controls.Add(new Label{Left=20,Top=12,Width=330,Height=30,Text=title??(ok?"Откат сохранён":"Не удалось сохранить откат"),Font=new Font("Segoe UI",13,FontStyle.Bold),ForeColor=accent});
   Controls.Add(new Label{Left=21,Top=46,Width=322,Height=25,AutoEllipsis=true,UseMnemonic=false,Text=info,Font=new Font("Segoe UI",10),ForeColor=Color.White});
-  var area=Screen.PrimaryScreen.WorkingArea;
+  var area=(Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==Engine.Monitor)??Screen.PrimaryScreen).WorkingArea;
   int bottom=area.Bottom-Height-18;
   Location=new Point(area.Right-Width-18,bottom+24);Opacity=.05;
   Shown+=(s,e)=>{SetWindowDisplayAffinity(Handle,17);age.Start();clock.Start();};
@@ -290,6 +295,8 @@ sealed class ReplayNotice:Form {
   FormClosed+=(s,e)=>clock.Dispose();
  }
 }
+
+
 
 
 
