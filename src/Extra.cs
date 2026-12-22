@@ -135,9 +135,10 @@ partial class App:IMessageFilter {
   if(notice!=null&&!notice.IsDisposed)notice.Close();
   notice=new ReplayNotice(enabled,enabled?KeyText(1)+" — сохранить откат":"Временный буфер очищен",enabled?"Буфер включён":"Буфер выключен");
   notice.Show();
-  if(enabled)ConfirmationSound();else System.Media.SystemSounds.Exclamation.Play();
+  ConfirmationSound();
  }
 }
+
 
 
 
