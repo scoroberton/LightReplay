@@ -33,7 +33,8 @@ partial class App:Form {
  Color mint=Color.FromArgb(95,231,194),slate=Color.FromArgb(40,50,68);
  Icon on,off;
  int[] minutes={1,2,5,20}, rates={8,12,20,30,40,60,80,100};
- int keep {get{return 60*minutes[duration.SelectedIndex];}}
+ int clipSeconds {get{return 60*minutes[duration.SelectedIndex];}}
+ int keep {get{return Engine.BufferLimit(clipSeconds);}}
  Icon LibraryIcon(Bitmap b){
   var h=b.GetHicon();try{return (Icon)Icon.FromHandle(h).Clone();}finally{DestroyIcon(h);}
  } Label Caption(string text,int x,int y,int w,int h,float pt){
@@ -172,7 +173,12 @@ partial class App:Form {
   engine.Stop();
   if(engine.dir!=null&&Directory.Exists(engine.dir)){
    var closed=engine.Available(keep);
-   if(closed.Length>0)history.AddRange(closed);else Cleanup(engine.dir);
+   if(closed.Length>0){
+    history.AddRange(closed);
+    // The final open segment is incomplete after a mode switch.
+    var partial=Directory.GetFiles(engine.dir,"????????.ts").OrderBy(x=>x).LastOrDefault();
+    if(partial!=null&&!closed.Contains(partial))File.Delete(partial);
+   }else Cleanup(engine.dir);
    Trim(keep);
   }
   engine=new Engine();last=null;stable=DateTime.MinValue;
@@ -238,7 +244,8 @@ partial class App:Form {
   }catch(Exception e){Fail(e.Message);}
  }
  ReplayNotice notice;
- async void WriteClip(string[] files){
+ async void WriteClip(string[] snapshot){
+  var files=Engine.ClipTail(snapshot,clipSeconds);
   var old=engine;busy=true;pending=null;save.Enabled=false;
   string dest=Path.Combine(folder,(test?"check-"+size.SelectedIndex:"Replay-"+DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff"))+".mp4");
   string err=null;
@@ -246,11 +253,11 @@ partial class App:Form {
   pinning=true;
   try{await Task.Run(()=>{Directory.CreateDirectory(Path.GetDirectoryName(dest));for(int i=0;i<parts.Length;i++){
  string name=parts.Length==1?dest:Path.Combine(Path.GetDirectoryName(dest),Path.GetFileNameWithoutExtension(dest)+"-"+(i+1).ToString("00")+".mp4");
- Engine.Save(parts[i],name);
+ Engine.Save(parts[i],name,i==parts.Length-1&&Path.GetDirectoryName(parts[i][0])==old.dir?(Action)(()=>pinning=false):null);
 }});}catch(Exception e){err=e.Message;}finally{pinning=false;}
   busy=false;
   if(err==null&&engine==old){
-   old.Consume(files);
+   old.Consume(snapshot);
    Trim(0);
    last=null;changed=DateTime.Now;
    State("Буфер   00:00");
@@ -303,6 +310,8 @@ sealed class ReplayNotice:Form {
   FormClosed+=(s,e)=>clock.Dispose();
  }
 }
+
+
 
 
 
