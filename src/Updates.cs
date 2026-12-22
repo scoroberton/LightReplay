@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Web.Script.Serialization;
-[assembly:AssemblyVersion("1.1.0.0")]
-[assembly:AssemblyFileVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.1.1.0")]
+[assembly:AssemblyFileVersion("1.1.1.0")]
 public sealed class ReleaseInfo {
  public string version {get;set;}
  public string sha256 {get;set;}
@@ -16,6 +16,7 @@ public sealed class ReleaseInfo {
  public static readonly Version Current=typeof(ReleaseInfo).Assembly.GetName().Version;
  const string Root="https://github.com/scoroberton/LightReplay/releases/";
  sealed class Client:WebClient {
+  static Client(){if(ServicePointManager.SecurityProtocol!=(SecurityProtocolType)0)ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;}
   protected override WebRequest GetWebRequest(Uri uri){
    var r=(HttpWebRequest)base.GetWebRequest(uri);
    r.Timeout=60000;r.ReadWriteTimeout=60000;r.UserAgent="LightReplay/"+Current.ToString(3);
