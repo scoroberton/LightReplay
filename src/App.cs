@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -10,12 +10,41 @@ partial class App:Form {
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd,int id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+ const string RevealName="LightReplay_7B832F_Reveal";
+ static readonly int RevealMessage=RegisterWindowMessage(RevealName);
+ delegate bool WindowVisitor(IntPtr hwnd,IntPtr data);
+ [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visitor,IntPtr data);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool SetProp(IntPtr hwnd,string name,IntPtr value);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr GetProp(IntPtr hwnd,string name);
+ [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr hwnd,out int pid);
+ [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+ [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l);
+ protected override void OnHandleCreated(EventArgs e){
+  base.OnHandleCreated(e);
+  SetProp(Handle,RevealName,new IntPtr(1));
+ }
+ static void RequestReveal(){
+  for(int n=0;n<50;n++){
+   bool sent=false;
+   EnumWindows((hwnd,data)=>{
+    if(GetProp(hwnd,RevealName)==IntPtr.Zero)return true;
+    int pid;GetWindowThreadProcessId(hwnd,out pid);
+    AllowSetForegroundWindow(pid);
+    sent=PostMessage(hwnd,RevealMessage,IntPtr.Zero,IntPtr.Zero);
+    return !sent;
+   },IntPtr.Zero);
+   if(sent)return;
+   System.Threading.Thread.Sleep(60);
+  }
+  MessageBox.Show("Не удалось открыть окно LightReplay. Попробуйте открыть его из трея.","LightReplay");
+ }
  [STAThread] static void Main(string[] args){
   SetProcessDPIAware();Application.EnableVisualStyles();
   bool first;
   using(var mutex=new System.Threading.Mutex(true,"LightReplay_7B832F",out first)){
    if(!first && args.Contains("--upgrade")){Application.Run(new App(false,true));return;}
-   if(!first){MessageBox.Show("LightReplay уже работает. Откройте значок в трее.");return;}
+   if(!first){RequestReveal();return;}
    Application.Run(new App(args.Contains("--test")));
   }
  }
@@ -121,7 +150,7 @@ partial class App:Form {
    };
    wait.Start();
   };
-  Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
+
   FormClosing+=(s,e)=>{
    if(!quit && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();return;}
    if(manual!=null)EndRecord(false);
@@ -131,7 +160,7 @@ partial class App:Form {
  }
  void Reveal(){Show();WindowState=FormWindowState.Normal;Activate();}
  void ExitApp(){if(busy){Notify("Дождитесь сохранения.");return;}quit=true;Close();}
- void Notify(string msg){detail.Text=msg;if(!Visible)tray.ShowBalloonTip(2200,"LightReplay",msg,ToolTipIcon.Info);}
+ void Notify(string msg){detail.Text=msg;if(!Visible||WindowState==FormWindowState.Minimized)tray.ShowBalloonTip(2200,"LightReplay",msg,ToolTipIcon.Info);}
  void State(string msg){
   bufferText=msg;
   bool active=engine!=null,rec=manual!=null;
@@ -150,6 +179,7 @@ partial class App:Form {
   save.Enabled=active&&!busy&&pending==null;
  }
  protected override void WndProc(ref Message m){
+  if(m.Msg==RevealMessage && RevealMessage!=0){Reveal();return;}
   if(m.Msg==0x7e && engine!=null&&!test)displayChange=DateTime.UtcNow;
   if(m.Msg==0x312){if(!test&&Enabled&&editing<0)Hot(m.WParam.ToInt32());return;}base.WndProc(ref m);
  }

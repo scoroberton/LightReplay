@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -135,7 +135,7 @@ partial class App:IMessageFilter {
   if(notice!=null&&!notice.IsDisposed)notice.Close();
   notice=new ReplayNotice(enabled,enabled?KeyText(1)+" — сохранить откат":"Временный буфер очищен",enabled?"Буфер включён":"Буфер выключен");
   notice.Show();
-  ConfirmationSound();
+
  }
 }
 
