@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -81,7 +81,7 @@ partial class App:IMessageFilter {
    list.Items.Add("Основной монитор • автоматически");list.SelectedIndex=0;
    foreach(var sc in screens){list.Items.Add(sc.DeviceName+"   "+sc.Bounds.Width+" × "+sc.Bounds.Height+(sc.Primary?"   • основной":""));if(sc.DeviceName==Engine.Monitor)list.SelectedIndex=list.Items.Count-1;}
    w.Controls.Add(list);
-   title("Веб-камеры • до 4 внизу кадра",94);
+   title("Веб-камеры • до 4 устройств",94);
    var cams=new CheckedListBox{Left=24,Top=123,Width=440,Height=115,BackColor=slate,ForeColor=Color.White,CheckOnClick=true,BorderStyle=BorderStyle.None,IntegralHeight=false};
    Action<string[]> refresh=selected=>{
     string[] names;
@@ -94,7 +94,15 @@ partial class App:IMessageFilter {
    reload.Click+=(s,e)=>refresh(cams.CheckedItems.Cast<string>().ToArray());
    w.Controls.Add(reload);reload.BringToFront();
    refresh(Engine.Cameras);   w.Controls.Add(cams);
-   title("Камера включается только вместе с захватом.",244);
+   var layouts=CamBox.Read();
+   var edit=new Button{Text="Расположение и предпросмотр камер",Left=24,Top=242,Width=440,Height=32,FlatStyle=FlatStyle.Flat,BackColor=slate,Font=Face(14)};
+   edit.Click+=(s,e)=>{
+    var names=cams.CheckedItems.Cast<string>().ToArray();
+    if(names.Length==0||names.Length>4){MessageBox.Show(w,"Отметьте от одной до четырёх камер.");return;}
+    var target=size.SelectedIndex==1?new Size(1920,1080):(list.SelectedIndex==0?Screen.PrimaryScreen:screens[list.SelectedIndex-1]).Bounds.Size;
+    using(var editor=new CameraEditor(names,target,layouts))if(editor.ShowDialog(w)==DialogResult.OK)layouts=editor.map;
+   };
+   w.Controls.Add(edit);
    title("Непрозрачность окна • минимум 55%",281);
    double previous=Opacity;
    var alpha=new Level{Left=24,Top=310,Width=440,Height=34,value=(int)Math.Round(Opacity*100)};
@@ -110,6 +118,7 @@ partial class App:IMessageFilter {
      if(initial!=auto.Checked)using(var key=Registry.CurrentUser.CreateSubKey(RunKey)){
       if(auto.Checked)key.SetValue("LightReplay",command);else if((string)key.GetValue("LightReplay")==command)key.DeleteValue("LightReplay",false);
      }
+     CamBox.Save(layouts);
      Engine.Monitor=list.SelectedIndex==0?"":screens[list.SelectedIndex-1].DeviceName;
      Engine.Cameras=cams.CheckedItems.Cast<string>().ToArray();SaveExtra();w.DialogResult=DialogResult.OK;
     }catch(Exception ex){MessageBox.Show(ex.Message);}
@@ -127,6 +136,7 @@ partial class App:IMessageFilter {
   if(enabled)System.Media.SystemSounds.Asterisk.Play();else System.Media.SystemSounds.Exclamation.Play();
  }
 }
+
 
 
 

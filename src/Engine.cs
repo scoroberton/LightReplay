@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -128,13 +128,15 @@ class Engine {
   if(fullHD)source+=",scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear,format=yuv420p,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1";
   else if(download||test||gdi)source+=",crop=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p";
   int width=fullHD?1920:test?1280:screen.Width;
-  int tile=Math.Min(400,(width/5)&~1);
+  int height=fullHD?1080:test?720:screen.Height;
+  var layouts=CamBox.Read();
   for(int n=0;n<cameras.Length;n++){
    if(!test){
     if(cameras[n].IndexOf('"')>=0)throw new Exception("Недопустимое имя камеры.");
     extra+=" -f dshow -rtbufsize 64M -i \"video="+cameras[n]+"\"";
    }
-   source+="[base"+n+"];"+(test?"testsrc=size=320x240:rate=25,":"["+(n+(gdi?2:1))+":v]")+"setpts=PTS-STARTPTS,scale="+tile+":-2,format=yuv420p[cam"+n+"];[base"+n+"][cam"+n+"]overlay=x=W-"+((tile+12)*(n+1))+":y=H-h-12:eof_action=pass";
+   CamBox box;if(!layouts.TryGetValue(cameras[n],out box))box=new CamBox(n);
+   source+="[base"+n+"];"+(test?"testsrc=size=320x240:rate=25,":"["+(n+(gdi?2:1))+":v]")+box.Filter(width,height,n);
   }
   var args=Args(source,fmt.SampleRate,fmt.Channels,fps,rate).Replace("-i pipe:0","-i pipe:0"+extra);
   if(software)args=args.Replace("h264_nvenc -preset p2 -tune ll -rc cbr","libx264 -preset ultrafast -tune zerolatency -threads 4 -pix_fmt yuv420p");  if(output!=null)args=args.Substring(0,args.IndexOf("-f segment"))+"-movflags +frag_keyframe+empty_moov+default_base_moof -f mp4 \""+output+"\"";
@@ -165,6 +167,7 @@ class Engine {
   foreach(var track in tracks)try{track.input.StopRecording();track.input.Dispose();}catch{}
  }
 }
+
 
 
 
