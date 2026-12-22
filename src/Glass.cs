@@ -92,7 +92,7 @@ partial class App {
   };
   foreach(var l in labels)if(l!=status&&l!=detail)l.Visible=false;
   label("LightReplay",77,15,192,36,26,true);
-  label("Весь выбранный экран",79,49,193,20,13,false);
+
   status.SetBounds(489,19,265,46);status.Font=Face(21,true);
   label("Видео",69,99,220,26,18,true);
   string[] names={"Длительность","Разрешение","Качество","Частота кадров"};
@@ -208,6 +208,7 @@ partial class App {
   resetBg.Enabled=path!=null;Invalidate(true);if(old!=null)old.Dispose();
  }
 }
+
 
 
 

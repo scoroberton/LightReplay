@@ -18,6 +18,9 @@ SetCompressor zlib
 Section
   SetShellVarContext current
   IfFileExists "$INSTDIR\LightReplay.install" ok
+  IfFileExists "$INSTDIR\LightReplay.exe" 0 +3
+  IfFileExists "$INSTDIR\NAudio.dll" 0 +2
+  IfFileExists "$INSTDIR\ffmpeg.exe" ok
   IfFileExists "$INSTDIR\*.*" 0 ok
   MessageBox MB_OK "Выберите пустую папку для установки LightReplay." /SD IDOK
   Abort
@@ -66,4 +69,5 @@ linksDone:
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd
+
 

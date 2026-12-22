@@ -33,3 +33,26 @@ jobs:
           path: dist/LightReplay-Setup.exe
           if-no-files-found: error
 
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: LightReplay-Windows-x64
+          path: out
+      - name: Package verified installer with Docker
+        run: |
+          version="$(echo "$GITHUB_REF_NAME" | cut -c2-)"
+          grep -F "AssemblyVersion(\"$version.0\")" src/Updates.cs
+          docker build -t lightreplay-release ./docker
+          docker run --rm --network none -v "$PWD/out:/out" lightreplay-release "$version"
+          (cd out && sha256sum -c SHA256SUMS.txt)
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/LightReplay-Setup.exe out/update.json out/SHA256SUMS.txt --verify-tag --title "LightReplay $GITHUB_REF_NAME" --notes-file RELEASE.md

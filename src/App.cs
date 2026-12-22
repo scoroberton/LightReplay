@@ -100,12 +100,12 @@ partial class App:Form {
   exit.LinkClicked+=(s,e)=>ExitApp();Controls.Add(exit);
   foreach(Control ctrl in Controls)if(ctrl.Top>=272)ctrl.Top+=250;
   foreach(Control ctrl in Controls)if(ctrl.Top>=572)ctrl.Top+=94;
-  Options();SetupRecording();Theme(change,exit);SetupExtra();
+  Options();SetupRecording();Theme(change,exit);SetupExtra();SetupUpdates();
   tray.ContextMenu=new ContextMenu(new MenuItem[]{new MenuItem("Открыть",(s,e)=>Reveal()),new MenuItem("Выход",(s,e)=>ExitApp())});
   tray.DoubleClick+=(s,e)=>Reveal();
   timer.Tick+=(s,e)=>Tick();
   EventHandler enable=(s,e)=>{
-   ApplyKeys();tray.Visible=true;if(test&&!ready){Finish(2);return;}
+   ApplyKeys();tray.Visible=true;if(!test){updateClock.Start();CheckUpdate(false);}if(test&&!ready){Finish(2);return;}
    if(test){File.WriteAllText("check.log","Home + F11 registered\r\n");Hot(1);}
   };
   Shown+=(s,e)=>{
@@ -310,6 +310,7 @@ sealed class ReplayNotice:Form {
   FormClosed+=(s,e)=>clock.Dispose();
  }
 }
+
 
 
 
