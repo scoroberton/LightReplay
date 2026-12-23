@@ -23,3 +23,9 @@ record-keys.txt
 capture.txt
 layout.txt
 !src/Confirm.wav
+
+!Confirm.wav
+/target/
+/checks/
+/settings.json
+/startup-error.txt

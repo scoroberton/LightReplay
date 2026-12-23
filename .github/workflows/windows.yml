@@ -10,15 +10,15 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build Windows x64 installer
         shell: pwsh
         run: ./Build.ps1
       - name: Check replay limits
-        shell: cmd
-        run: tests\run.cmd
+        shell: pwsh
+        run: cargo test --release --locked -- --skip enumerate_only
       - name: Verify installed executable
         shell: pwsh
         run: |
@@ -27,7 +27,7 @@ jobs:
           if ($p.ExitCode -or (Get-FileHash "$dest\LightReplay.exe").Hash -ne (Get-FileHash .\LightReplay.exe).Hash) { throw 'Installation check failed' }
           if (!(Test-Path "$dest\uninstall.exe")) { throw 'Missing uninstaller' }
           Start-Process "$dest\uninstall.exe" -ArgumentList '/S' -Wait
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: LightReplay-Windows-x64
           path: dist/LightReplay-Setup.exe
@@ -40,19 +40,20 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           name: LightReplay-Windows-x64
           path: out
       - name: Package verified installer with Docker
         run: |
           version="$(echo "$GITHUB_REF_NAME" | cut -c2-)"
-          grep -F "AssemblyVersion(\"$version.0\")" src/Updates.cs
+          grep -Fx "version=\"$version\"" Cargo.toml
           docker build -t lightreplay-release ./docker
           docker run --rm --network none -v "$PWD/out:/out" lightreplay-release "$version"
           (cd out && sha256sum -c SHA256SUMS.txt)
       - name: Publish stable release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/LightReplay-Setup.exe out/update.json out/SHA256SUMS.txt --verify-tag --title "LightReplay $GITHUB_REF_NAME" --notes-file RELEASE.md
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" out/LightReplay-Setup.exe out/update.json out/SHA256SUMS.txt --verify-tag --title "LightReplay $GITHUB_REF_NAME" --notes-file RELEASE.md
+

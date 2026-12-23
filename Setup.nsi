@@ -5,8 +5,8 @@ Name "LightReplay"
 OutFile "dist\LightReplay-Setup.exe"
 RequestExecutionLevel user
 InstallDir "$PROFILE\LightReplay"
-Icon "src\LightReplay.ico"
-UninstallIcon "src\LightReplay.ico"
+Icon "LightReplay.ico"
+UninstallIcon "LightReplay.ico"
 SetCompressor zlib
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_DIRECTORY
@@ -18,8 +18,8 @@ SetCompressor zlib
 Section
   SetShellVarContext current
   IfFileExists "$INSTDIR\LightReplay.install" ok
-  IfFileExists "$INSTDIR\LightReplay.exe" 0 +3
-  IfFileExists "$INSTDIR\NAudio.dll" 0 +2
+  IfFileExists "$INSTDIR\LightReplay.exe" 0 +2
+
   IfFileExists "$INSTDIR\ffmpeg.exe" ok
   IfFileExists "$INSTDIR\*.*" 0 ok
   MessageBox MB_OK "Выберите пустую папку для установки LightReplay." /SD IDOK
@@ -30,12 +30,13 @@ ok:
   FileWrite $0 "LightReplay"
   FileClose $0
   File "LightReplay.exe"
-  File "NAudio.dll"
+  File "Confirm.wav"
   File ".cache\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe"
   File ".cache\ffmpeg-9.1-essentials_build\LICENSE"
   File "README.txt"
-  File "Gravity-UI-LICENSE.txt"
-  File "NAudio-LICENSE.txt"
+  Delete "$INSTDIR\NAudio.dll"
+  Delete "$INSTDIR\Gravity-UI-LICENSE.txt"
+  Delete "$INSTDIR\NAudio-LICENSE.txt"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   IfSilent done
   IfFileExists "$DESKTOP\LightReplay.lnk" done
@@ -59,6 +60,7 @@ Section "Uninstall"
 linksDone:
   Delete "$INSTDIR\shortcut.ini"
   Delete "$INSTDIR\LightReplay.exe"
+  Delete "$INSTDIR\Confirm.wav"
   Delete "$INSTDIR\ffmpeg.exe"
   Delete "$INSTDIR\NAudio.dll"
   Delete "$INSTDIR\README.txt"
@@ -69,5 +71,6 @@ linksDone:
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd
+
 
 
